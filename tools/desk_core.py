@@ -43,9 +43,9 @@ def case_dir(name, root=ROOT):
     return folder
 
 
-def activate(name, index, root=ROOT):
+def activate(name, index, root=ROOT, *, framework=None):
     folder = case_dir(name, root)
-    if not 0 <= index < len(stages(root)):
+    if not 0 <= index < len(stages(framework or root)):
         raise ValueError('阶段编号无效')
     pointer = root / 'workspace.json'
     if linked(pointer):
@@ -179,7 +179,10 @@ def run_local(folder, action, source=None):
     else:
         args = [str(ROOT / 'tools/workbench.py'), '--root', str(folder), *CHECKS[action].split()]
     env = {k: v for k, v in os.environ.items() if not k.upper().endswith(('API_KEY', '_TOKEN'))}
-    result = subprocess.run([sys.executable, '-X', 'utf8', *args], cwd=folder, env=env,
+    python = Path(sys.executable)
+    if python.name.lower() == 'pythonw.exe':
+        python = python.with_name('python.exe')
+    result = subprocess.run([str(python), '-X', 'utf8', *args], creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), cwd=folder, env=env,
                             text=True, encoding='utf8', errors='replace', capture_output=True,
                             timeout=900, stdin=subprocess.DEVNULL)
     return f'{action} · 退出码 {result.returncode}\n' + (result.stdout + result.stderr)[-16000:]

@@ -11,7 +11,7 @@ from tkinter.scrolledtext import ScrolledText
 
 import desk_core as core
 
-ROOT = core.ROOT
+ROOT = Path(os.environ.get('MW_DESKTOP_HOME', core.ROOT))
 
 
 class Desktop:
@@ -136,7 +136,7 @@ class Desktop:
             return
         self.reset()
         self.show(self.local, '', True)
-        self.folder = core.case_dir(self.case.get()) if self.case.get() else None
+        self.folder = core.case_dir(self.case.get(), ROOT) if self.case.get() else None
         pointer = ROOT / 'workspace.json'
         data = core.load_json(pointer) if pointer.exists() else {}
         index = data.get('desktop_steps', {}).get(self.case.get(), 0)
@@ -150,7 +150,7 @@ class Desktop:
         i = self.steps.curselection()[0]
         self.title = list(self.sections)[i]
         if self.folder and persist:
-            core.activate(self.folder.name, i)
+            core.activate(self.folder.name, i, ROOT, framework=core.ROOT)
         self.show(self.guide, self.title + '\n\n' + self.sections[self.title], True)
         self.task.delete('1.0', 'end')
         self.task.insert('end', f'推进「{self.title}」。依据所选资料，给出可核验的阶段产物和仍需执行的步骤。')
@@ -188,7 +188,7 @@ class Desktop:
                 def done(folder):
                     self.refresh()
                     self.select()
-                self.job('正在导入', lambda: core.initialize_case(path, name, ROOT, activate=True), done)
+                self.job('正在导入', lambda: core.initialize_case(path, name, ROOT, activate=True, framework=core.ROOT), done)
 
     def lookup(self):
         query = simpledialog.askstring('公开检索', '输入公开关键词，将在浏览器打开 Google Scholar 和 GitHub')

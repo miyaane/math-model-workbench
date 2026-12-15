@@ -1,6 +1,6 @@
 # 数学建模工作台
 
-**v0.2.0 · Windows 桌面端 · Python 3.12+ · LaTeX**
+**v0.2.1 · Windows 桌面端 · Python 3.12+ · LaTeX**
 
 一套面向数学建模竞赛的全流程本地工作台，将赛题拆解、文献调研、模型求解、实验登记、LaTeX 排版与独立审稿串联为可复现的标准化流程。
 
@@ -8,7 +8,11 @@
 
 ## 快速开始
 
-### 方式一：桌面端启动（推荐）
+### Windows 单文件版（推荐）
+
+在 [Releases](https://github.com/miyaane/math-model-workbench/releases/latest) 下载 MathModelWorkbench.exe，双击启动。内含 Python 与基础依赖，首次运行会解压到本机。案例保存在 `%LOCALAPPDATA%\MathModelWorkbench\cases`。科学计算扩展包、TeX、字体和专用技能按需另装。详见[桌面端说明](docs/desktop.md)。
+
+### 方式一：源码启动
 
 1. 双击根目录下的 [start.cmd](start.cmd)（首次启动需已安装含 Tk 的 Python 3.12+，缺少虚拟环境时会自动引导安装）。
 2. 导入赛题文件夹或 `.zip` 压缩包，填写 Chat Completions 兼容接口的根地址、模型 ID 与密钥（也可纯离线运行本地检查工具）。

@@ -1,6 +1,16 @@
 # 数学建模工作台桌面端
 
-## 首次启动
+## Windows 单文件版
+
+在 [GitHub Releases](https://github.com/miyaane/math-model-workbench/releases/latest) 的 Assets 中下载 `MathModelWorkbench.exe`，在 Windows 10/11 x64 双击运行。依赖系统的 .NET Framework 4.7.2 或更高版本。程序未做代码签名。可用 PowerShell 的 `Get-FileHash .\MathModelWorkbench.exe` 与同一版本的 SHA256SUMS.txt 核对。
+
+首次启动会释放内置 Python、Tk 和基础依赖至 `%LOCALAPPDATA%\MathModelWorkbench\app-*`，案例目录为 `%LOCALAPPDATA%\MathModelWorkbench\cases`。更新只需下载新版程序。换电脑时另行复制案例目录。源码工作区与单文件版各自维护案例。
+
+内置 Python 可执行基础脚本并读写 Excel、读取 PDF。NumPy 等可选计算包不随本版提供。需要完整科学计算环境时，可在独立 Python 环境中运行案例脚本。论文编译需要安装 TeX 与规定字体。模型服务按下方说明填写。
+
+从源码构建可在 Windows x64 标准 CPython 3.12 环境安装 requirements.txt，再运行 `python tools/build_windows.py`。构建器使用系统 .NET Framework 64 位 C# 编译器。运行 `Start-Process .\dist\MathModelWorkbench.exe -ArgumentList '--self-test' -Wait -PassThru` 检查退出码，0 表示临时案例自检成功。
+
+## 源码首次启动
 
 在 Windows 安装带 Tcl/Tk 的 Python 3.12 或更新版本。双击仓库根目录的 `start.cmd`。首次启动会调用 `setup.ps1` 创建虚拟环境、安装核心依赖并运行测试。如果已有环境但依赖不全，重新运行安装脚本。科学计算库、TeX、字体和专用技能见[依赖说明](../DEPLOYMENT.md)。
 

@@ -78,10 +78,11 @@ def zip_members(archive, max_files, max_bytes):
     return members, ignored
 
 
-def initialize_case(source, name, workspace=None, *, activate=False,
+def initialize_case(source, name, workspace=None, *, activate=False, framework=None,
                     max_files=10000, max_bytes=2 * 1024 ** 3):
     workspace = Path(ROOT if workspace is None else workspace).resolve()
     source = Path(source).absolute()
+    framework = Path(framework or workspace).resolve()
     check_name(name)
     if max_files < 1 or max_bytes < 1:
         raise ValueError('Import limits must be positive')
@@ -101,7 +102,7 @@ def initialize_case(source, name, workspace=None, *, activate=False,
         raise ValueError('Source cannot contain destination')
     required = ['AGENTS.md', 'WORKFLOW.md', 'paper_requirements.json',
                 'templates/results_guide.md', 'templates/problem.md'] + ['tools/' + n for n in TOOL_FILES]
-    if any(not (workspace / n).is_file() for n in required):
+    if any(not (framework / n).is_file() for n in required):
         raise ValueError('Generic framework incomplete; no case created')
     pointer = dict(schema_version=1)
     if activate and (workspace / 'workspace.json').exists():
@@ -131,15 +132,15 @@ def initialize_case(source, name, workspace=None, *, activate=False,
                        '06_paper/checks', '07_delivery', 'tools']:
             (stage / folder).mkdir(parents=True, exist_ok=True)
         for file in ['AGENTS.md', 'WORKFLOW.md', 'paper_requirements.json']:
-            shutil.copy2(workspace / file, stage / file)
-        shutil.copytree(workspace / 'templates', stage / 'templates')
+            shutil.copy2(framework / file, stage / file)
+        shutil.copytree(framework / 'templates', stage / 'templates')
         for file in TOOL_FILES:
-            shutil.copy2(workspace / 'tools' / file, stage / 'tools' / file)
+            shutil.copy2(framework / 'tools' / file, stage / 'tools' / file)
         (stage / 'README.md').write_text('# 新题工作区\n\n先读AGENTS、competition、STATUS、WORKFLOW及00_inputs。逐问同步研究与LaTeX写作，不继承旧题结论。\n', encoding='utf-8')
         (stage / 'competition.md').write_text('# 比赛配置\n\n比赛全名、年份、题号、语言、截止时间及时区：待核实。版式与AI规则待核；资料见00_inputs。\n', encoding='utf-8')
         (stage / 'STATUS.md').write_text('# 当前状态\n\n资料已导入，尚未核对赛题及规则。下一步核对清单、逐问拆解、审计及文献/GitHub调研；无研究结果或活动论文。\n', encoding='utf-8')
-        shutil.copy2(workspace / 'templates/problem.md', stage / '01_problem/problem.md')
-        shutil.copy2(workspace / 'templates/results_guide.md', stage / '04_experiments/RESULTS_GUIDE.md')
+        shutil.copy2(framework / 'templates/problem.md', stage / '01_problem/problem.md')
+        shutil.copy2(framework / 'templates/results_guide.md', stage / '04_experiments/RESULTS_GUIDE.md')
         for file, obj in [('results_manifest.json', dict(schema_version=1, runs=[])),
                           ('adopted_results.json', dict(schema_version=1, results_manifest='04_experiments/results_manifest.json', selections={}, products={}))]:
             atomic_json(stage / '04_experiments' / file, obj)
