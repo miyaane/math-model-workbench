@@ -23,6 +23,14 @@ try:
         app = desktop.Desktop(win)
         win.update()
         assert app.folder == folder and len(app.sections) == 11
+        import agent_loop
+        change = agent_loop.parse('{"action":"write","path":"01_problem/verify.md","content":"OK"}')
+        diff, apply = agent_loop.prepare(folder, change)
+        apply()
+        assert agent_loop.execute(folder, dict(action='read', path=change['path']))['text'] == 'OK'
+        agent_loop.remember(folder, app.history, 'user', 'remember me')
+        app.select(False)
+        assert app.history[-1]['content'] == 'remember me'
         win.destroy()
         script = '03_code/test.py'
         (folder / script).write_text('import openpyxl, pypdf\nprint(12345)')

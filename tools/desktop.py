@@ -10,6 +10,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from tkinter.scrolledtext import ScrolledText
 
 import desk_core as core
+import agent_loop as agent
 
 ROOT = Path(os.environ.get('MW_DESKTOP_HOME', core.ROOT))
 
@@ -18,6 +19,7 @@ class Desktop:
     def __init__(self, win):
         self.win = win
         self.pool = ThreadPoolExecutor(max_workers=1)
+        self.session = None
         self.busy = False
         self.history = []
         self.attachments = []
@@ -81,10 +83,17 @@ class Desktop:
         ttk.Label(right, textvariable=self.files, wraplength=580).pack(anchor='w', pady=4)
         self.task = ScrolledText(right, height=4, wrap='word', relief='flat', padx=8, pady=6)
         self.task.pack(fill='x')
+        bar = ttk.Frame(right)
+        bar.pack(fill='x', pady=4)
+        self.trusted = tk.BooleanVar(value=False)
+        ttk.Checkbutton(bar, text='本次自动写入和执行', variable=self.trusted).pack(side='left')
+        ttk.Button(bar, text='停止', command=self.stop_agent).pack(side='right')
+        ttk.Button(bar, text='追加指令', command=self.add_instruction).pack(side='right')
+        self.button(bar, '连续任务', self.start_agent, True, 'right')
         bottom = ttk.Frame(right)
         bottom.pack(fill='x', pady=(8, 0))
         self.button(bottom, '选择资料', self.pick)
-        self.button(bottom, '清空上下文', self.reset)
+        self.button(bottom, '清空对话与资料', self.clear_history)
         self.button(bottom, '预览并发送', self.send, True, 'right')
         self.refresh()
         self.select(False)
@@ -135,6 +144,7 @@ class Desktop:
             self.case.set(self.folder.name if self.folder else '')
             return
         self.reset()
+        self.trusted.set(False)
         self.show(self.local, '', True)
         self.folder = core.case_dir(self.case.get(), ROOT) if self.case.get() else None
         pointer = ROOT / 'workspace.json'
@@ -143,6 +153,12 @@ class Desktop:
         self.steps.selection_clear(0, 'end')
         self.steps.selection_set(index)
         self.stage(persist)
+        if self.folder:
+            record = agent.history_path(self.folder)
+            if record.exists():
+                self.history = core.load_json(record)
+                if self.history:
+                    self.show(self.log, '\n\n'.join(m['content'][:1200] for m in self.history[-16:]))
 
     def stage(self, persist=True):
         if not self.steps.curselection():
@@ -177,6 +193,8 @@ class Desktop:
             try:
                 done(future.result())
             except Exception as err:
+                if self.session:
+                    self.end_agent('任务中断 · ' + str(err))
                 messagebox.showerror('操作未完成', str(err))
         poll()
 
@@ -256,6 +274,126 @@ class Desktop:
         self.job('测试中', lambda: core.chat(*cfg, [{'role': 'user', 'content': 'Reply OK'}]),
                  lambda s: self.show(self.local, '已收到模型响应\n' + s[:300]))
 
+    def clear_history(self):
+        if self.folder:
+            core.atomic_json(agent.history_path(self.folder), [])
+        self.reset()
+
+    def add_instruction(self):
+        if self.session:
+            msg = self.task.get('1.0', 'end').strip()
+            if msg:
+                self.session.pending.append(msg)
+                self.task.delete('1.0', 'end')
+                self.show(self.log, '已加入下一轮 · ' + msg)
+
+    def stop_agent(self):
+        if self.session:
+            self.session.stop = True
+            self.status.set('等待当前调用结束')
+
+    def start_agent(self):
+        folder = self.current()
+        cfg = self.credentials()
+        task = self.task.get('1.0', 'end').strip()
+        if not task:
+            raise ValueError('请先输入任务')
+        session = agent.Session(folder, self.title, task, self.attachments, self.history)
+        preview = ('本次最多 24 轮。模型可按需读取案例资料，文件内容和工具输出会发送至 '
+                   + cfg[0] + ' / ' + cfg[1] + '。公开检索词会发送至 Crossref 或 GitHub。\n'
+                   + ('本次允许自动写入研究文件、切换阶段和执行脚本。程序有当前用户权限，可访问其他文件和网络。'
+                      if self.trusted.get() else '文件修改和本地执行前逐次确认。')
+                   + '\n\n' + '\n\n'.join(m['content'] for m in session.payload()))
+        if not self.confirm('连续任务 · 确认资料范围与执行权限', preview, '启动任务'):
+            return
+        agent.remember(folder, self.history, 'user', task)
+        session.auto = self.trusted.get()
+        self.trusted.set(False)
+        self.session, self.agent_cfg = session, cfg
+        self.task.delete('1.0', 'end')
+        self.show(self.log, '任务 · ' + task)
+        self.next_call()
+
+    def end_agent(self, msg):
+        session = self.session
+        self.session = self.agent_cfg = None
+        self.show(self.log, msg)
+        if session:
+            agent.remember(session.folder, self.history, 'assistant', msg)
+
+    def next_call(self):
+        s = self.session
+        if s.stop:
+            return self.end_agent('任务已停止。已完成的文件修改保留。')
+        s.steer()
+        if s.step >= agent.LIMIT:
+            return self.end_agent('达到本次调用上限。可输入“继续上一任务”续接。')
+        s.step += 1
+        payload = s.payload()
+        self.job(f'模型 {s.step}/{agent.LIMIT}', lambda: core.chat(*self.agent_cfg, payload),
+                 self.receive_action)
+
+    def receive_action(self, raw):
+        s = self.session
+        if s.stop or s.steer():
+            return self.next_call()
+        try:
+            obj = agent.parse(raw)
+        except ValueError:
+            if raw.lstrip().startswith(('{', chr(96))) and not getattr(s, 'retry', False):
+                s.retry = True
+                s.feedback('未解析出完整 JSON。请缩小本次修改，只发一个合法 JSON。')
+                return self.next_call()
+            return self.end_agent('模型未按工具协议返回，已暂停。\n' + raw)
+        action = obj['action']
+        if action == 'finish':
+            return self.end_agent(str(obj['answer']))
+        s.note('assistant', raw)
+        label = f"{s.step} · {action}  " + str(obj.get('path') or obj.get('query') or obj.get('name', ''))
+        self.show(self.log, label)
+        try:
+            if action in ('write', 'replace'):
+                diff, apply = agent.prepare(s.folder, obj)
+                if diff and not s.auto and not self.confirm(label, diff, '确认修改'):
+                    return self.end_agent('已取消修改，任务暂停。')
+                if diff:
+                    apply()
+                return self.tool_done('文件已保存' if diff else '文件内容无变化')
+            if action == 'next':
+                index = list(self.sections).index(self.title) + 1
+                if index >= len(self.sections) or not s.auto and not self.confirm('核对阶段依据', str(obj['evidence']), '进入下一阶段'):
+                    return self.end_agent('已停留在当前阶段。')
+                self.steps.selection_clear(0, 'end')
+                self.steps.selection_set(index)
+                self.stage()
+                self.task.delete('1.0', 'end')
+                s.update_stage(self.title)
+                return self.tool_done('进入 ' + self.title)
+            if action in ('run', 'check') and not s.auto:
+                content = label + '\n本地执行具有当前用户权限。'
+                if action == 'run':
+                    content += '\n' + core.scoped(s.folder, obj['path']).read_text(encoding='utf-8-sig')
+                if not self.confirm('本地执行', content, '运行'):
+                    return self.end_agent('已取消执行，任务暂停。')
+            if action in ('papers', 'github') and action in s.unavailable:
+                return self.end_agent('检索服务不可用，重复请求已停止。可追加替代资料后续接。')
+            def work():
+                try:
+                    return agent.execute(s.folder, obj)
+                except Exception as exc:
+                    return {'error': str(exc)}
+            self.job('执行 ' + action, work, self.tool_done)
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            self.tool_done({'error': str(exc)})
+
+    def tool_done(self, result):
+        if isinstance(result, dict) and result.get('unavailable') in ('papers', 'github'):
+            self.session.unavailable.add(result['unavailable'])
+        self.session.feedback(result)
+        self.show(self.log, str(result)[:600])
+        self.next_call()
+
+
     def send(self):
         cfg = self.credentials()
         folder = self.current()
@@ -265,7 +403,8 @@ class Desktop:
         if not self.confirm('发送到 ' + cfg[0] + ' · ' + cfg[1], preview, '发送本次请求'):
             return
         def received(answer):
-            self.history.extend([{'role': 'user', 'content': task}, {'role': 'assistant', 'content': answer}])
+            agent.remember(folder, self.history, 'user', task)
+            agent.remember(folder, self.history, 'assistant', answer)
             self.show(self.log, '你  ·  ' + task + '\n\n' + answer)
             edit = core.proposal(answer)
             if edit:
