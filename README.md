@@ -2,13 +2,34 @@
 
 **v0.2.0 · Windows 桌面端 · Python 3.12+ · LaTeX**
 
-双击 [start.cmd](start.cmd) → 导入赛题文件夹或 ZIP → 填写模型服务根地址、模型 ID 和密钥 → 选择阶段与资料 → 预览并发送。首次启动需要安装含 Tk 的 Python，程序会在缺少虚拟环境时运行安装脚本。
+一套面向数学建模竞赛的全流程本地工作台，将赛题拆解、文献调研、模型求解、实验登记、LaTeX 排版与独立审稿串联为可复现的标准化流程。
 
 [桌面端与 API 配置](docs/desktop.md) · [操作指南](USER_GUIDE.md) · [完整流程](WORKFLOW.md) · [工具说明](tools/README.md) · [环境依赖](DEPLOYMENT.md)
 
-桌面端支持 Chat Completions 兼容接口，也可以离线运行本地工具。每题独立保存，研究阶段与命令行共用同一套规则。模型可提出文件修改，用户预览差异后写入。实验执行、编译、审稿和验收分别记录，模型回复不会自动触发本地代码执行。
+## 快速开始
 
-案例和密钥不随源码分发。模型请求可预览，包含项目规则、当前阶段要求、近期对话、任务和所选资料摘录。论文编译还需 TeX 环境与规定字体。专用审稿技能需在支持的运行端执行。
+### 方式一：桌面端启动（推荐）
+
+1. 双击根目录下的 [start.cmd](start.cmd)（首次启动需已安装含 Tk 的 Python 3.12+，缺少虚拟环境时会自动引导安装）。
+2. 导入赛题文件夹或 `.zip` 压缩包，填写 Chat Completions 兼容接口的根地址、模型 ID 与密钥（也可纯离线运行本地检查工具）。
+3. 选择当前阶段与所需资料，预览请求内容后发送；模型提出的文件修改均支持差异预览，确认后再写入。
+
+### 方式二：AI 助手单行启动
+
+在工作区直接发送一行指令即可创建独立案例并启动流程：
+
+```text
+这是新题：[赛题资料文件夹或 ZIP 的绝对路径]，按工作台规则启动。
+```
+
+助手会自动导入并核对资料、切换活动案例，随后依次推进规则核验、逐问拆解、数据审计、文献与 GitHub 调研、基线建模以及逐问同步研写。
+
+## 核心特点
+
+- **每题独立隔离**：每道赛题存放在独立的 `cases/<案例名>/` 目录，桌面端与命令行共用同一套流程规则；案例数据与 API 密钥不随源码分发。
+- **研写双轨同步**：逐问完成“机理推导 → 算法求解 → 消融验证 → 科研制图 → LaTeX 正文”，实验记录、结果登记与论文证据表全程贯通。
+- **规范排版与审稿**：内置 XeLaTeX 编译诊断与科研绘图预设，完整初稿依次经过防御性表述专项检查、独立审稿修订与最终编译核验（论文编译需本地 TeX 环境与规定字体，专用审稿技能需在支持的运行端执行）。
+- **操作透明可控**：发往模型的请求上下文（规则、阶段要求、对话与资料摘录）均可提前预览；代码执行、论文编译、审稿与验收各自独立记录，不自动触发本地命令。
 
 ## 工作流总览
 
@@ -19,117 +40,82 @@
 
 ```mermaid
 flowchart TB
-    %% 阶段 I：输入研判与基线规划
-    subgraph S1 ["<b>【 阶段 Ⅰ 】赛题研判与基线规划 (Ingestion & Baseline)</b>"]
+    subgraph S1 ["01 · 赛题导入与规划"]
         direction LR
-        P1_1[("🗃️ 原始数据仓<br/><i>只读数据 · 校验指纹</i>")]
-        P1_2["📋 赛题规则审计<br/><i>赛事规范 · 格式/页数限制</i>"]
-        P1_3[/"📚 学术文献与GitHub调研<br/><i>经典理论 · SOTA对照 · 许可证</i>"/]
-        P1_4["📐 逐问解构与基线模型<br/><i>任务拆解矩阵 · 可解释参考基线</i>"]
-        P1_1 --> P1_2 --> P1_3 --> P1_4
+        A1["资料导入与规则核验<br/>原始数据只读存档 · 赛事约束核实"]
+        A2["文献与开源方案调研<br/>近期论文对照 · 同类代码与许可评估"]
+        A3["逐问拆解与基线计划<br/>任务矩阵拆解 · 可解释基线与验证方案"]
+        A1 --> A2 --> A3
     end
 
-    %% 阶段 II：逐问研写双轨协同引擎 (天然阶梯双轨并排，杜绝嵌套direction塌缩)
-    subgraph S2 ["<b>【 阶段 Ⅱ 】逐问研写双轨协同引擎 (Dual-Track Research & Writing Engine)</b>"]
-        direction TB
-
-        %% 双轨节点对齐
-        R1["<b>① 机理假设与推导</b><br/><i>量纲分析 · 闭合方程组</i>"] <-->|"推导公式同步"| W1["<b>① 模型段落与符号系统</b><br/><i>公式入稿 · 符号对齐</i>"]
-        R1 --> R2[["<b>② 算法实现与小试验证</b><br/><i>先小试跑通 · 显式失败</i>"]]
-        W1 --> W2["<b>② 算法说明与实验配置</b><br/><i>参数标定 · 对照基线实刊</i>"]
-        R2 <-->|"小试算法落盘"| W2
-        R2 --> R3[["<b>③ 正式求解与消融稳健</b><br/><i>全面优化 · 灵敏度分析</i>"]]
-        W2 --> W3["<b>③ 科研图谱与机制解释</b><br/><i>矢量级图表 · 拒绝套话</i>"]
-        R3 <-->|"图谱机制支撑"| W3
-
-        %% 门禁与迭代
-        Gate_Q{{"⚖️ 单问证据完整性检验<br/><i>推导/求解/解释/图表/正文是否全部闭环？</i>"}}
-        Gate_All{{"🔄 全部小问推进完成？<br/><i>赛题任务矩阵是否已全部清零</i>"}}
-
-        R3 --> Gate_Q
-        W3 --> Gate_Q
-        Gate_Q -.->|"存在证据缺口 · 补实验/正文"| R1
-        Gate_Q ==>|"本问闭环"| Gate_All
-        Gate_All -.->|"推进下一小问"| R1
-    end
-
-    %% 阶段 III：初稿硬门禁与独立审稿体系 (规范文案，明确anti-defensive-writing)
-    subgraph S3 ["<b>【 阶段 Ⅲ 】初稿硬门禁与同行审稿体系 (Quality & Peer Review)</b>"]
-        direction TB
-
-        Gate_Draft{{"🛡️ 完整初稿四要素硬门禁<br/>• 正文页数达标 (官方规则优先, 默认20-30页)<br/>• 真实核准引用 (~20条真实文献, 列必引)<br/>• 丰富科研图谱 (信息丰富, 拒绝装饰图)<br/>• 核心代码实刊 (附录刊载关键模型与算法)"}}
-
-        Rev_AD[["🔍 anti-defensive-writing 专项表述检查<br/><i>学术语调修正：清除过度防御与套话</i>"]]
-        Rev_NR[["🎓 nature-reviewer 角色独立模拟审稿<br/><i>诊断模型逻辑漏洞与论证短板</i>"]]
-        Rev_Fix["🛠️ 针对性精修与表述复查<br/><i>补齐缺陷实验 · 修订后由 anti-defensive-writing 复查防御性表述</i>"]
-
-        Gate_Draft ==>|"初稿达标 · 准予送审"| Rev_AD
-        Rev_AD --> Rev_NR --> Rev_Fix
-    end
-
-    %% 阶段 IV：最终编译验收与成果交付 (克制客观用语)
-    subgraph S4 ["<b>【 阶段 Ⅳ 】最终编译验收与成果交付 (Verification & Delivery)</b>"]
+    subgraph S2 ["02 · 逐问研写双轨循环（逐问闭环后进入初稿）"]
         direction LR
-        Final_Check[["🔬 最终编译验收与排版核查<br/><i>XeLaTeX 编译 · 宋体/Times 规范字体 · 证据链复核</i>"]]
-        Final_Gate{{"🏁 交付终审门禁<br/><i>排版无破损 · 图文100%可溯</i>"}}
-        Deliver_Pkg(["📦 完整复现与成果交付包<br/><i>LaTeX 源码包 · 矢量 PDF · 核心可复现程序 · 完整支撑材料</i>"])
-
-        Final_Check --> Final_Gate
-        Final_Gate -->|"终验合格 · 正式交付"| Deliver_Pkg
+        B1["研究与计算轨<br/>机理推导 · 算法求解 · 消融与稳健性验证"]
+        B2["LaTeX 写作与证据轨<br/>公式对齐 · 科研图谱 · 实验登记与证据表"]
+        B1 <-->|"同步更新"| B2
     end
 
-    %% 跨阶段主干推进与严密闭环 (端点连接，顺序锁定)
-    P1_4 ==>|"基线确立 · 启动研究"| R1
-    Gate_All ==>|"全部小问完成 · 全文集成"| Gate_Draft
-    Gate_Draft -.->|"初稿缺口 · 补实验/正文"| R1
-    Rev_Fix -.->|"审稿质疑 · 补充实验"| R1
-    Rev_Fix ==>|"审稿意见完全闭环"| Final_Check
-    Final_Gate -.->|"排版或证据不合格返工"| Rev_Fix
+    subgraph S3 ["03 · 初稿门禁与独立审稿"]
+        direction LR
+        C1["完整初稿四要素门禁<br/>20–30页正文 · 约20条真实引用 · 完整图谱 · 附录核心代码"]
+        C2["双轨审稿与针对性精修<br/>anti-defensive-writing 检查 → nature-reviewer 审稿 → 修订复查"]
+        C1 --> C2
+    end
 
-    %% 针对暗黑模式与亮色模式深度优化的“高对比宝石调色盘”
-    classDef blueCard fill:#0f2744,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
-    classDef greenCard fill:#063726,stroke:#34d399,stroke-width:2px,color:#f8fafc;
-    classDef purpleCard fill:#3b0764,stroke:#c084fc,stroke-width:2px,color:#f8fafc;
-    classDef amberGate fill:#451a03,stroke:#fbbf24,stroke-width:2.5px,color:#fef3c7;
-    classDef deliveryCard fill:#022c22,stroke:#22c55e,stroke-width:2.5px,color:#ecfdf5;
+    subgraph S4 ["04 · 编译核验与成果交付"]
+        direction LR
+        D1["XeLaTeX 编译与终验核查<br/>宋体/Times 字体 · 逐页视觉检查 · 证据链复核"]
+        D2["完整参赛交付包输出<br/>最终论文 PDF · LaTeX 源码 · 核心可复现支撑材料"]
+        D1 --> D2
+    end
 
-    class P1_1,P1_2,P1_3,P1_4 blueCard;
-    class R1,R2,R3,W1,W2,W3 greenCard;
-    class Rev_AD,Rev_NR,Rev_Fix purpleCard;
-    class Gate_Q,Gate_All,Gate_Draft,Final_Gate amberGate;
-    class Final_Check,Deliver_Pkg deliveryCard;
-
-    style S1 fill:#0b192c,stroke:#1e40af,stroke-width:2px;
-    style S2 fill:#062319,stroke:#059669,stroke-width:2px;
-    style S3 fill:#1e0e38,stroke:#7c3aed,stroke-width:2px;
-    style S4 fill:#062227,stroke:#0284c7,stroke-width:2px;
+    S1 --> S2 --> S3 --> S4
+    S3 -.->|"补实验或返修"| S2
 ```
 </details>
 
-实验记录、结果登记与论文证据表贯穿研究和修改。完整初稿验收同时检查逐问论证、正文页数、整套图谱、引用、字体及实质性附录；缺项时继续补足。关键文献无法获取时会向你索取，其余工作继续推进。详细步骤与验收以 [WORKFLOW.md](WORKFLOW.md) 为准。
+完整阶段定义、门禁条件与验收细则见 [WORKFLOW.md](WORKFLOW.md)；如遇关键文献受限无法直接获取，助手会明确列出文献信息向你索取，其余工作并行推进。
 
-## 新题启动
+## 默认成稿规范
 
-1. 提供新赛题及附件的本机文件夹路径。助手将为新题创建独立案例，并把资料复制到案例内的 `00_inputs/`。
-2. 发送“启动这道题的数学建模工作流”。能够从材料核实的信息自行处理，仅方向性缺失信息提问。
-3. 先核比赛/题号/规则和全部资料，再逐问拆解、数据审计、近期文献与GitHub调研，形成基线及实验计划。
-4. 每问同步完成推导、求解、结果、解释、验证和图表，更新LaTeX正文与证据。
+以下为通用默认要求，若当届赛事官方文件有特殊规定，以官方为准：
 
-主线：研究与写作同步 → 完整初稿验收 → 防御性表述专项检查 → nature-reviewer独立审稿/修改 → 表述复查与编译核验 → 交付。
+- **篇幅与结构**：正文默认 20–30 页，包含明确的“问题背景”与“问题重述”章节，附录实际刊载支撑核心结论的关键代码。
+- **引用与图谱**：约 20 条真实可核实的正文引用；图谱信息丰富、服务明确论证，无装饰性凑数图。
+- **排版与字体**：中文统一宋体（SimSun），英文及数字统一 Times New Roman，摘要内所有数值加粗。
+- **详细协作约定**：见 [AGENTS.md](AGENTS.md)。
 
-正文默认20—30页，赛题特殊说明优先、约20条真实正文引用、丰富而不冗余的科研图、背景/重述、宋体/Times及摘要数值粗体等持续适用，具体规则见AGENTS.md。未达完整性要求统一称阶段研究稿，不把短篇基线稿称完整初稿。官方约束逐题核实。
+## 案例目录结构
 
-## 目录与工具
+每道题独立维护于 `cases/<案例名>/`，根目录的 `templates/` 与 `tools/` 提供通用模板与校验工具：
 
-每道题使用 `cases/<案例名>/`。案例内的00_inputs存原始资料，01_problem存拆解、调研和交接，02_models存模型，03_code存实现，04_experiments存运行，05_figures存图，06_paper存LaTeX和核验，07_delivery存交付。根目录的templates和tools提供通用模板和检查器。
-
-当前设备运行入口为`.venv/Scripts/python.exe`，不将现有环境当作新题依赖已锁定。使用方法见tools/README.md。
-
-常用入口包括`workbench.py doctor`环境诊断、`init --source 路径 --name 案例名 --activate`导入并显式激活，以及真实论文建立后的`compile`。导入支持文件夹和ZIP；绘图预设及常用科学计算依赖均可选。具体命令与能力边界见[操作指南](USER_GUIDE.md)。
-
-```powershell
-& '.venv/Scripts/python.exe' tools/workbench.py context
-& '.venv/Scripts/python.exe' tools/workbench.py paper-style
+```text
+cases/<案例名>/
+├── 00_inputs/       # 赛题原文与原始附件（只读存档）
+├── 01_problem/      # 逐问拆解、文献调研与阶段交接
+├── 02_models/       # 模型推导与公式设计
+├── 03_code/         # 求解程序与核心实现
+├── 04_experiments/  # 运行日志、结果登记与汇总
+├── 05_figures/      # 论文图表与元数据
+├── 06_paper/        # LaTeX 源码、写作指南、证据表与核验记录
+└── 07_delivery/     # 最终参赛提交包与复现说明
 ```
 
-尚未导入赛题时没有main.tex、研究结论或最终论文；论文相关检查应报告缺少输入，不能以空壳文件制造通过。
+## 常用命令行入口
+
+本地环境默认通过 `.venv/Scripts/python.exe` 调用统一工具入口（完整参数与说明见 [tools/README.md](tools/README.md) 与 [操作指南](USER_GUIDE.md)）：
+
+```powershell
+# 环境与工具链自检
+& '.venv/Scripts/python.exe' tools/workbench.py doctor
+
+# 导入赛题（支持文件夹或 ZIP）并激活为当前案例
+& '.venv/Scripts/python.exe' tools/workbench.py init --source '赛题路径' --name '案例名' --activate
+
+# 查看当前活动案例与启动上下文
+& '.venv/Scripts/python.exe' tools/workbench.py context
+
+# 编译论文（在建立 main.tex 后执行）与表述风格扫描
+& '.venv/Scripts/python.exe' tools/workbench.py compile
+& '.venv/Scripts/python.exe' tools/workbench.py paper-style
+```
