@@ -30,16 +30,43 @@ workspace.json的active_case指定活动案例；context返回实际启动文档
 ## 新题初始化
 
 ```powershell
-& '.venv/Scripts/python.exe' tools/initialize_case.py --source '新题资料文件夹绝对路径' --name '新案例目录名'
+& '.venv/Scripts/python.exe' tools/workbench.py init --source '新题文件夹或ZIP绝对路径' --name '新案例目录名' --activate
 ```
 
-只复制新原始资料、通用规则/模板/工具和质量配置，初始化空运行/采用登记并核对输入指纹，不复制旧题结果；不自动切换活动入口。读题核对后更新workspace.json的active_case。源目录不能包含目标目录，目标已存在则拒绝覆盖。原始输入只读，外部代码另行许可核查。
+init复用case_import.py，initialize_case.py旧入口保留。只导入新资料和通用框架，初始化空运行/采用登记与空problem.md，未建立活动论文；中英LaTeX示例仍位于templates/latex下。--activate在输入指纹核对后才原子替换workspace.json，保留其他配置字段；默认不激活。导入不等同赛事内容已核实。
+
+默认最多10000个ZIP条目/目录文件、总计2GiB（原ZIP大小也受限），可用--max-files/--max-bytes显式调整。ZIP保留在00_inputs/_archives/，解压内容放同级包名目录，忽略的平台元数据记入import_report且仍在原ZIP中。拒绝路径逃逸、链接/特殊文件、Windows名称与大小写冲突、加密/损坏及超限内容。先在cases内临时目录完成复制/解压与流式SHA256核对，再建立案例；异常清理本轮目录，不覆盖旧案例及旧入口。路径被用户并发改动不属于事务锁保护范围；不要同时向同名案例导入。
+
+## 环境诊断与论文编译
+
+若使用mathspec和amsmath，先加载amsmath，再加载字体配置；随附中英文示例已按该顺序设置，并经本机实际编译验证。赛事类若间接加载ctex，须检查其默认字号是否覆盖文档类的11/12pt设置；以PDF中文字的实际尺寸与字体为准，不能仅凭源文件声明验收。
+
+```powershell
+& '.venv/Scripts/python.exe' tools/workbench.py doctor
+& '.venv/Scripts/python.exe' tools/workbench.py doctor --imports --compile-tex
+& '.venv/Scripts/python.exe' tools/workbench.py compile
+& '.venv/Scripts/python.exe' tools/workbench.py compile --engine xelatex --timeout 180 --no-promote
+```
+
+doctor默认输出JSON，不安装/修复、不联网。--imports在隔离子进程中实际导入包并检查编译工具能否启动；--compile-tex用现有字体模板编译一页中英/公式小样，在tools/.test_tmp内生成并清理临时文件。基础依赖版本与requirements中的精确版本对照；可选库缺失不阻断核心工具。技能检查只检查指定目录内SKILL.md，支持--skills-dir，不代表技能已运行或能被当前宿主调用。成功字体小样仅覆盖所测字形，不能认证全部论文。
+
+compile需实际main.tex；可用全局--case或--root选择目录。优先读取源中的`% !TeX program = ...`，否则默认xelatex，显式--engine优先；支持xelatex/lualatex/pdflatex。latexmk按模板判断BibTeX、Biber或无后端，禁用自动rc与shell escape；需要自定义构建配置的模板应先人工核对，不直接执行未知配置。新构建保存于06_paper/checks/builds/，保留console.txt、原TeX日志和report.json。仅当程序成功且本轮新PDF可读取时更新同源PDF；失败时旧PDF保留，报告pdf=null，不能拿旧稿算成功。--no-promote只保留独立构建结果。
+
+诊断包含错误、溢出、缺字、未定义引用及字体警告、日志行号；无法从日志可靠得到PDF页码时留null。报告只统计总物理页与字体名称，不自动批准质量；之后仍需证据复核、真实正文页边界、PDF字体/视觉核验与preflight。存在警告会标compiled_with_warnings，成功退出不等于论文通过。
+
+## 可选绘图预设
+
+从项目根的模块入口调用`from tools.plot_style import set_paper_style, get_palette, save_fig`。set_paper_style('zh'/'en')明确检查Times New Roman/SimSun，配色支持colorblind/muted；数学符号使用已声明的STIX回退。按题目需要选择图式、坐标、边框和网格，不把默认样式当论文标准。
+
+save_fig('05_figures/name.pdf', fig, evidence='对应实际证据位置')输出PDF、300DPI PNG及.figure.json，拒绝覆盖；缺字或dummy字形时拒绝交付产物。中文与数学公式处于同一mathtext文本对象时可能缺字，需拆分文本或改用已核验的TeX绘图后端，不以占位符替换。元数据明确evidence_verified=false、visual_reviewed=false；真实证据、字体逐字符、图谱覆盖与视觉仍须实际验收。
 
 ## 研究与结果
 
 summarize按04_experiments/RESULTS_GUIDE.md核查登记与证据文件，成功/失败/未验证分开；生成.sources.json内容指纹。summarize --verify只读核对时效，不重算模型，也不证明结果为真或比较公平。
 
 research-check读取02_models/research_contract.json，核查显式声明的目标量、验证单位、信息时刻和形状约束等；不从任意程序自动恢复模型，不能替代科学审查。
+
+optimization-audit在summarize --verify对应的指纹当前有效后，读取现有manifest中各运行已登记的adoption_gate.json，核对布尔门槛与admissible一致性、未通过候选是否进入采用别名、以及输入folds.json的精确内容复用。命令：python tools/workbench.py optimization-audit，默认输出活动案例04_experiments/optimization_audit.json；错误返回1，输入/指纹错误返回2，复用警告本身不阻止执行。仅检查显式声明门槛的运行，旧运行没有该格式不等于未做优化。支持单一checks/admissible对象或多个候选分支；checks须非空且值为真实JSON布尔，不接受1/0/字符串。采用映射中的role可显式为adopted/comparison/diagnostic；全候选未通过的运行仍可作为comparison/diagnostic证据，不能默认混入采用。混合通过/未过的多分支采用仍需人工确认具体分支。工具不重算指标、不判定门槛合理、不证明计划先于结果、不发现任意代码中的全部验证划分、不保证预期泛化或性能上限。报告不写入实验清单，不改变选型、原结果或论文；已登记输入/源码/产物禁止被报告覆盖。
 
 adopted_results.json定义成功运行的采用别名和产品依赖，生成脚本通过EvidenceGraph.path(alias)读取。evidence-snapshot --output保存不可覆盖的依赖指纹；impact --baseline或--changed指出受影响产品，不自动重算或认证研究结论。未声明依赖仍需核查。
 
@@ -61,6 +88,10 @@ preflight递归检查静态TeX资源、引用、标签、占位符与可选日�
 
 静态解析不展开宏/条件分支，不能证明当前日志对应当前源。必须实际编译、核嵌入字体、摘要字重、逐页查看、数字语义、引用实质支持、表述检查和独立审稿。误报依据真实证据解释，不关闭要求使稿件通过。
 
+官方模板以命令收集摘要时，可在案例paper_requirements.json设置`"abstract_commands": ["abstract"]`等实际命令名。检查器读取已配置命令的平衡花括号正文，含导言区调用；不把宏定义当摘要，也不将摘要引用当正文引用。默认仍识别abstract环境；实际模板是否打印该内容、字号和数值粗体仍须核验PDF。
+
 工具测试仅使用合成临时工件，位于tools/.test_tmp并清理；不得将其当赛题数据或论文来源。
 
 页数配置：默认minimum_body_pages=20、maximum_body_pages=30；已核实的赛题特殊规定直接更新案例配置，并在competition.md记录原文来源、页数范围及适用对象。只有上限时可将正文最低设为1，明确覆盖用户默认下限；总页数限制仍须单独核验。require_appendix检查入口，templates/appendix_review.md记录内容实质审查，两者均不能代替PDF逐页核对。
+
+PDF逐字字体辅助核验：`python tools/pdf_font_audit.py <paper.pdf> --output <font_report.json>`。依赖PyMuPDF；仅当需要解析CFF符号别名时使用fontTools。保留原始非TNR英文/数字候选，并逐项证明求和/连乘/宽重音的实际嵌入字形；未解析或真实字母/数字不豁免。它不替代摘要字重、视觉或规则审查。

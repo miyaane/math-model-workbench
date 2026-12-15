@@ -93,6 +93,10 @@ def check_quality(main, texts, policy, final=False):
     for key in ['require_background', 'require_restatement', 'require_bold_abstract_numbers']:
         if type(policy.get(key, True)) is not bool:
             raise ValueError(f'{key} must be boolean')
+    abstract_commands = policy.get('abstract_commands', [])
+    if (not isinstance(abstract_commands, list) or
+            any(not isinstance(name, str) or not re.fullmatch(r'[A-Za-z]+', name) for name in abstract_commands)):
+        raise ValueError('abstract_commands must be a list of literal LaTeX command names')
     issues = []
     def issue(code, detail, warning=False):
         issues.append(dict(level='warning' if warning or not final else 'error', code=code, file=str(main), detail=detail))
@@ -104,7 +108,15 @@ def check_quality(main, texts, policy, final=False):
     if re.search(r'\\(?:if[a-zA-Z]*|def|let)\b', source):
         issue('quality_dynamic_tex', '存在条件/动态定义，源码检查不解释执行分支，须实际编译与人工核对。', True)
     abstract_matches = list(re.finditer(r'\\begin\s*\{abstract\}(.*?)\\end\s*\{abstract\}', source, re.S))
+    # Some official classes collect the abstract in the preamble. Read only
+    # explicitly configured, balanced literal arguments, never macro definitions.
+    if abstract_commands:
+        abstract_matches += [(None, content) for _, _, _, content in
+                             calls(remove_definitions(raw), abstract_commands)]
     body = re.sub(r'\\begin\s*\{abstract\}.*?\\end\s*\{abstract\}', '', source, flags=re.S)
+    if abstract_commands:
+        for _, start, group, _ in reversed(list(calls(body, abstract_commands))):
+            body = body[:start] + body[group[2]:]
     body = re.split(r'\\appendix\b', body, maxsplit=1)[0]
     body = re.sub(r'\\begin\s*\{thebibliography\}.*?\\end\s*\{thebibliography\}', '', body, flags=re.S)
     headings = [re.sub(r'\s+', ' ', title).strip().casefold() for _, _, _, title in calls(body, ['section', 'subsection', 'subsubsection', 'chapter'])]
@@ -145,7 +157,7 @@ def check_quality(main, texts, policy, final=False):
         issue('quality_unresolved_cite', f'主文引用{key}无可解析的参考条目。')
     if policy.get('require_bold_abstract_numbers', True):
         if not abstract_matches:
-            issue('missing_abstract', '未找到abstract环境；自定义摘要需人工核对并适配检查。')
+            issue('missing_abstract', '未找到abstract环境或已配置的摘要命令；自定义摘要需人工核对并配置abstract_commands。')
         for am in abstract_matches:
             abstract = am[1]
             bold_ranges = [group[:2] for _, _, group, _ in calls(abstract, ['textbf', 'mathbf', 'boldsymbol', 'bm', 'symbf', 'symbfup'])]

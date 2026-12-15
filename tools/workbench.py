@@ -1,4 +1,4 @@
-"""Local, standard-library workflow checks. Does not execute TeX or model code."""
+"""Workflow checks and explicit import/compile tools; model experiments are never auto-run."""
 import argparse
 from datetime import datetime
 import hashlib
@@ -356,6 +356,21 @@ def main_cli():
     selection.add_argument("--root", type=Path, help='Explicit historical/standalone project; bypass active-case selection')
     selection.add_argument("--case", help='Workspace-relative case path; overrides workspace.json')
     sub = parser.add_subparsers(dest="action", required=True)
+    doctor = sub.add_parser('doctor', help='Read-only environment checks; no automatic repair')
+    doctor.add_argument('--imports', action='store_true', help='Probe package imports in isolated subprocesses')
+    doctor.add_argument('--compile-tex', action='store_true', help='Compile a temporary mixed-font sample')
+    doctor.add_argument('--skills-dir', type=Path)
+    init = sub.add_parser('init', help='Import directory/ZIP; activation requires --activate')
+    init.add_argument('--source', type=Path, required=True)
+    init.add_argument('--name', required=True)
+    init.add_argument('--activate', action='store_true')
+    init.add_argument('--max-files', type=int, default=10000)
+    init.add_argument('--max-bytes', type=int, default=2 * 1024 ** 3)
+    compile_cmd = sub.add_parser('compile', help='Compile with latexmk; does not approve manuscript quality')
+    compile_cmd.add_argument('--main')
+    compile_cmd.add_argument('--engine', choices=['xelatex', 'lualatex', 'pdflatex'])
+    compile_cmd.add_argument('--timeout', type=int, default=180)
+    compile_cmd.add_argument('--no-promote', action='store_true', help='Keep generated PDF only in fresh build directory')
     summary = sub.add_parser("summarize")
     summary.add_argument("--manifest", default="04_experiments/results_manifest.json")
     summary.add_argument("--output", default="04_experiments/RESULTS_SUMMARY.md")
@@ -375,6 +390,10 @@ def main_cli():
     research = sub.add_parser('research-check', help='Check explicitly recorded target, shape and information timing')
     research.add_argument('--contract', default='02_models/research_contract.json')
     research.add_argument('--output', default='06_paper/checks/research_check.json')
+    optimization = sub.add_parser('optimization-audit', help='Audit declared adoption gates, aliases and exact validation reuse; never selects models')
+    optimization.add_argument('--manifest', default='04_experiments/results_manifest.json')
+    optimization.add_argument('--mapping', default='04_experiments/adopted_results.json')
+    optimization.add_argument('--output', default='04_experiments/optimization_audit.json')
     snapshot = sub.add_parser('evidence-snapshot', help='Write an immutable dependency fingerprint')
     snapshot.add_argument('--mapping', default='04_experiments/adopted_results.json')
     snapshot.add_argument('--output', required=True)
@@ -385,7 +404,44 @@ def main_cli():
     impact.add_argument('--output')
     args = parser.parse_args()
     try:
+        if args.action == 'init':
+            if args.case or args.root:
+                raise ValueError('init runs from the workspace; do not combine with --case/--root')
+            from case_import import initialize_case
+            dest = initialize_case(args.source, args.name, ROOT, activate=args.activate,
+                                   max_files=args.max_files, max_bytes=args.max_bytes)
+            print(dest)
+            return 0
         root = resolve_root(ROOT, args.root, args.case)
+        if args.action == 'doctor':
+            from doctor import diagnose
+            report = diagnose(root, imports=args.imports, compile_tex=args.compile_tex, skills_dir=args.skills_dir)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return int(not report['core_ready'] or (args.compile_tex and report['tex_probe']['status'] != 'compiled'))
+        if args.action == 'compile':
+            from compile_paper import compile_paper
+            report = compile_paper(root, args.main, engine=args.engine, timeout=args.timeout,
+                                   promote=not args.no_promote)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return int(not report['compile_succeeded'])
+        if args.action == 'optimization-audit':
+            from optimization_audit import audit_optimization
+            manifest = project_file(root, args.manifest)
+            mapping = project_file(root, args.mapping) if (root/args.mapping).exists() else None
+            # Frozen run/source fingerprints must be current before gate inspection.
+            build_summary(root, manifest, root/'04_experiments/RESULTS_SUMMARY.md', True)
+            report = audit_optimization(root, manifest, mapping)
+            report['summary_verified'] = True
+            report['summary_sources_sha256'] = hashlib.sha256((root/'04_experiments/RESULTS_SUMMARY.sources.json').read_bytes()).hexdigest()
+            output = (root/args.output).resolve()
+            frozen_sources = load_json(root/'04_experiments/RESULTS_SUMMARY.sources.json')['sources']
+            if not output.is_relative_to(root) or output.suffix != '.json' or output.relative_to(root).as_posix() in set(report['sources_sha256']) | set(frozen_sources):
+                raise ValueError('optimization audit output must be separate project-local JSON')
+            if output.exists() and load_json(output).get('workflow_check_type') != 'optimization_audit':
+                raise ValueError('refusing to overwrite a nonmatching optimization report')
+            write_report(output, json.dumps(report, ensure_ascii=False, indent=2)+'\n')
+            print(f"{report['status']}: {report['gated_rounds']} gated rounds, {len(report['issues'])} issues. Report: {args.output}")
+            return int(report['status'] == 'failed')
         if args.action == 'paper-style':
             from paper_plan import active_main
             from paper_style import check_style

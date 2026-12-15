@@ -1,20 +1,14 @@
 # 数学建模工作台
 
-v0.1.0 · 通用流程预览版 · Windows / Python 3.12+ / XeLaTeX
+**v0.2.0 · Windows 桌面端 · Python 3.12+ · LaTeX**
 
-首次使用：下载本仓库 → 运行setup.ps1 → 配置运行端技能与字体 → 在助手中打开项目 → 提供新题资料路径。完整操作见[启动指引](USER_GUIDE.md)，依赖见[部署说明](DEPLOYMENT.md)。
+双击 [start.cmd](start.cmd) → 导入赛题文件夹或 ZIP → 填写模型服务根地址、模型 ID 和密钥 → 选择阶段与资料 → 预览并发送。首次启动需要安装含 Tk 的 Python，程序会在缺少虚拟环境时运行安装脚本。
 
-本项目提供规则、模板和检查工具，需要具备本地读写、代码执行及联网检索能力的AI助手参与。安装脚本不自动完成研究，也不自动安装模型服务、TeX、商业字体或技能。
+[桌面端与 API 配置](docs/desktop.md) · [操作指南](USER_GUIDE.md) · [完整流程](WORKFLOW.md) · [工具说明](tools/README.md) · [环境依赖](DEPLOYMENT.md)
 
-长期工作采用多案例结构。根目录提供规则、模板和工具，每道新题在 `cases/<案例名>/` 中独立完成。切换活动案例时可以保留其他题的研究记录。
+桌面端支持 Chat Completions 兼容接口，也可以离线运行本地工具。每题独立保存，研究阶段与命令行共用同一套规则。模型可提出文件修改，用户预览差异后写入。实验执行、编译、审稿和验收分别记录，模型回复不会自动触发本地代码执行。
 
-Windows 电脑取得项目后，在项目根目录运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1`，即可创建 Python 环境、安装工作台依赖并运行工具检查。需要预先安装 Python 3.12 或更新版本。论文编译另需 XeLaTeX 和规定字体，审稿与绘图等技能由运行端安装。具体范围见[部署说明](DEPLOYMENT.md)。
-
-使用入口：[操作指南：从新题导入到论文交付](USER_GUIDE.md)。通常提供资料路径并发送启动指令即可，无需自己运行命令。
-
-工作台支持长期保留多个独立案例。活动案例由workspace.json指定，当前研究进度以该案例的STATUS.md为准；此前清理记录属于历史，不代表当前仍待导入。
-
-先读AGENTS.md、README.md、STATUS.md和WORKFLOW.md，再根据workspace.json读取活动案例的competition.md及STATUS.md。根competition.md是待导入模板，不覆盖活动案例配置。
+案例和密钥不随源码分发。模型请求可预览，包含项目规则、当前阶段要求、近期对话、任务和所选资料摘录。论文编译还需 TeX 环境与规定字体。专用审稿技能需在支持的运行端执行。
 
 ## 工作流总览
 
@@ -130,6 +124,8 @@ flowchart TB
 每道题使用 `cases/<案例名>/`。案例内的00_inputs存原始资料，01_problem存拆解、调研和交接，02_models存模型，03_code存实现，04_experiments存运行，05_figures存图，06_paper存LaTeX和核验，07_delivery存交付。根目录的templates和tools提供通用模板和检查器。
 
 当前设备运行入口为`.venv/Scripts/python.exe`，不将现有环境当作新题依赖已锁定。使用方法见tools/README.md。
+
+常用入口包括`workbench.py doctor`环境诊断、`init --source 路径 --name 案例名 --activate`导入并显式激活，以及真实论文建立后的`compile`。导入支持文件夹和ZIP；绘图预设及常用科学计算依赖均可选。具体命令与能力边界见[操作指南](USER_GUIDE.md)。
 
 ```powershell
 & '.venv/Scripts/python.exe' tools/workbench.py context

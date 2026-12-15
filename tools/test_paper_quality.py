@@ -79,6 +79,28 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(len(details), 1)
         self.assertIn('30', details[0])
 
+    def test_configured_preamble_abstract_checks_numeric_emphasis(self):
+        text = self.paper().replace(r'\begin{abstract}Samples \textbf{20}; proportion \textbf{80\%}.\end{abstract}', '')
+        text = r'\abstract{Samples \textbf{20}; 30 tests.}' + text
+        r = preflight(self.put('main.tex', text), final=True,
+                      quality_policy={**POLICY, 'abstract_commands': ['abstract']})
+        self.assertNotIn('missing_abstract', self.codes(r))
+        self.assertIn('abstract_number_not_bold', self.codes(r))
+
+    def test_configured_abstract_citation_does_not_supply_body_evidence(self):
+        text = self.paper().replace(r'\begin{abstract}', r'\summary{').replace(r'\end{abstract}', '}')
+        text = text.replace(r'Task\cite{b}', 'Task').replace(r'\summary{', r'\summary{\cite{b}')
+        r = preflight(self.put('main.tex', text), final=True,
+                      quality_policy={**POLICY, 'abstract_commands': ['summary']})
+        self.assertIn('reference_not_cited_in_body', self.codes(r))
+
+    def test_abstract_macro_definition_is_not_an_actual_abstract(self):
+        text = self.paper().replace(r'\begin{abstract}Samples \textbf{20}; proportion \textbf{80\%}.\end{abstract}', '')
+        text = r'\newcommand{\summary}{Fake \textbf{20}}' + text
+        r = preflight(self.put('main.tex', text), final=True,
+                      quality_policy={**POLICY, 'abstract_commands': ['summary']})
+        self.assertIn('missing_abstract', self.codes(r))
+
     def test_percent_symbol_must_be_in_same_bold_group(self):
         self.assertIn('abstract_percent_outside_bold', self.codes(self.check(self.paper(r'Rate \textbf{80}\%.'))))
 
@@ -126,13 +148,14 @@ class QualityTest(unittest.TestCase):
 
     def test_initializer_propagates_tools_policy_and_context_without_old_results(self):
         actual = Path(__file__).resolve().parent
-        for name in ['initialize_case.py', 'workbench.py', 'paper_quality.py', 'paper_pages.py', 'paper_plan.py', 'paper_style.py', 'workflow_checks.py', 'README.md']:
+        for name in initialize_case.TOOL_FILES:
             self.put('tools/' + name, (actual / name).read_text(encoding='utf-8'))
         for name in ['AGENTS.md', 'WORKFLOW.md']:
             self.put(name, '# Generic workflow')
         self.put('templates/model.md', '# Model template')
         self.put('paper_requirements.json', json.dumps(POLICY))
         self.put('templates/results_guide.md', '# Generic result guide')
+        self.put('templates/problem.md', '# Empty task matrix')
         self.put('04_experiments/old/result.json', 'old evidence not to copy')
         self.put('source/problem.txt', 'Synthetic case fixture, no actual modeling claim.')
         with patch('initialize_case.ROOT', self.root), patch('sys.argv', ['initialize_case.py', '--source', str(self.root / 'source'), '--name', 'fresh']), contextlib.redirect_stdout(io.StringIO()):

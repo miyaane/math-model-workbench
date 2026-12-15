@@ -64,4 +64,12 @@
 
 是否已加入 `results_manifest.json`、汇总是否成功：
 
+## 采用判定（与运行成功分开）
+
+预定主程序、实际门槛、逐项布尔判定及admissible是否一致：
+将运行内adoption_gate.json加入结果artifacts；单程序用checks/admissible，多程序逐分支保存，按运行前采用规则填写，不事后改规则迎合结果。
+采用 / 拒绝 / 需进一步鉴别；拒绝不等于程序运行失败：
+实际采用入口或仅作comparison/diagnostic证据；涉及多个分支时写明是哪一支：
+已有数据及外验证是否重复查看，依赖何种新证据；optimization-audit报告和人工处理：
+
 用于论文的指标、单位、舍入方式及证据表位置（如适用）：

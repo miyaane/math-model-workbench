@@ -27,3 +27,5 @@ node_modules/
 /.release-tools/
 /tools/cleanup_*.json
 /tools/clean_state_check.json
+
+/tmp/
