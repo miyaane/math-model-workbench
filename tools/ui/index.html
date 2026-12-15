@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="mw-token" content="__MW_TOKEN__">
+  <title>数学建模工作台</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部导航栏 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" title="数学建模工作台 v0.3.1">
+          <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect width="28" height="28" rx="8" fill="url(#brandGrad)"/>
+            <path d="M7.5 19.5V9.5L14 15.5L20.5 9.5V19.5" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="14" cy="8" r="1.7" fill="#99F6E4"/>
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0D7A6F"/>
+                <stop offset="1" stop-color="#0F5C58"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <span class="brand-title">数学建模工作台</span>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <div class="case-picker">
+          <label class="sr-only" for="caseSelect">选择案例</label>
+          <select id="caseSelect" class="select-pill" title="切换活动案例">
+            <option value="">未选择案例</option>
+          </select>
+          <button id="btnImportOpen" class="btn btn-soft" title="导入新赛题（文件夹或 ZIP）">
+            <svg class="ic" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>导入赛题</span>
+          </button>
+          <button id="btnOpenDir" class="btn btn-icon" title="在资源管理器中打开当前案例目录">
+            <svg class="ic" viewBox="0 0 20 20" fill="none"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h3.2l1.6 1.8H15a1.5 1.5 0 0 1 1.5 1.5v6.2A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5v-8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="statusPill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="statusText">本地就绪</span>
+        </div>
+
+        <button id="btnSettings" class="btn btn-model" title="配置模型接口与密钥">
+          <span id="modelDot" class="model-dot"></span>
+          <span id="modelLabel">模型设置</span>
+          <svg class="ic ic-sm" viewBox="0 0 20 20" fill="none"><path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" stroke="currentColor" stroke-width="1.5"/><path d="M16.2 10a6.3 6.3 0 0 0-.1-1l1.5-1.2-1.4-2.4-1.8.6a6 6 0 0 0-1.7-1L12.3 3H9.7l-.4 2a6 6 0 0 0-1.7 1l-1.8-.6-1.4 2.4 1.5 1.2a6.3 6.3 0 0 0 0 2l-1.5 1.2 1.4 2.4 1.8-.6a6 6 0 0 0 1.7 1l.4 2h2.6l.4-2a6 6 0 0 0 1.7-1l1.8.6 1.4-2.4-1.5-1.2c.1-.3.1-.7.1-1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
+
+        <button id="btnTheme" class="btn btn-icon" title="切换浅色 / 深色主题">
+          <svg id="icSun" class="ic" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <svg id="icMoon" class="ic hidden" viewBox="0 0 20 20" fill="none"><path d="M16.2 12.6A6.5 6.5 0 0 1 7.4 3.8a6.5 6.5 0 1 0 8.8 8.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主体布局 -->
+    <div class="workspace">
+      <!-- 左侧导航栏 -->
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <span class="sidebar-label">研究阶段</span>
+          <span id="stageProgress" class="stage-progress">0 / 11</span>
+        </div>
+        <nav id="stageList" class="stage-list" aria-label="研究阶段列表"></nav>
+
+        <!-- 底部快捷工具箱 -->
+        <div class="toolbox">
+          <div class="toolbox-head">
+            <span class="sidebar-label">本地工具箱</span>
+          </div>
+          <div class="toolbox-check">
+            <select id="checkSelect" class="select-compact" title="选择本地检查工具"></select>
+            <button id="btnRunCheck" class="btn btn-primary btn-sm">运行</button>
+          </div>
+          <div class="toolbox-actions">
+            <button id="btnLookup" class="tool-chip" title="在浏览器检索 Google Scholar 和 GitHub">
+              <svg class="ic ic-sm" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="m13.5 13.5 3.5 3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span>文献检索</span>
+            </button>
+            <button id="btnRunScript" class="tool-chip" title="选择并运行 03_code 下的 Python 脚本">
+              <svg class="ic ic-sm" viewBox="0 0 20 20" fill="none"><path d="M6.5 4.8 15.2 10l-8.7 5.2V4.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+              <span>跑脚本</span>
+            </button>
+            <button id="btnBundle" class="tool-chip" title="按 07_delivery 清单打包交付 ZIP">
+              <svg class="ic ic-sm" viewBox="0 0 20 20" fill="none"><rect x="3.5" y="4.5" width="13" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 8.5h13M8.5 8.5v7" stroke="currentColor" stroke-width="1.5"/></svg>
+              <span>打包 ZIP</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右侧主工作区 -->
+      <main class="main-pane">
+        <!-- 顶部视图切换栏 -->
+        <div class="pane-header">
+          <div class="segmented" role="tablist">
+            <button class="seg-btn active" data-tab="chat" role="tab">
+              <span>模型对话</span>
+              <span id="badgeChat" class="seg-badge hidden">0</span>
+            </button>
+            <button class="seg-btn" data-tab="guide" role="tab">
+              <span>阶段要求</span>
+            </button>
+            <button class="seg-btn" data-tab="local" role="tab">
+              <span>本地输出</span>
+              <span id="badgeLocal" class="seg-dot hidden"></span>
+            </button>
+          </div>
+          <div class="pane-meta">
+            <span id="activeStageChip" class="stage-chip">0. 赛题导入</span>
+          </div>
+        </div>
+
+        <!-- 内容视口 -->
+        <div class="viewport">
+          <!-- Tab 1: 模型对话 -->
+          <section id="tab-chat" class="tab-panel active">
+            <div id="chatEmpty" class="empty-state">
+              <div class="empty-badge">Academic Studio · Research &amp; Writing</div>
+              <h2 id="emptyTitle">准备推进当前研究阶段</h2>
+              <p id="emptyDesc">选择需要附带的案例资料，点击「连续任务」让模型自主读写文件、检索与核验，或使用「单轮发送」进行轻量问答。</p>
+              <div class="starter-grid">
+                <button class="starter-card" data-prompt="读取当前案例的赛题与 STATUS.md，核对本阶段缺失项并给出下一步可执行计划。">
+                  <span class="starter-kicker">快速体检</span>
+                  <strong>核对当前阶段缺口</strong>
+                  <span>读取赛题、规则与状态，定位待完成产物</span>
+                </button>
+                <button class="starter-card" data-prompt="先梳理赛题各小问任务矩阵与数据特征，规划可解释基线模型及验证指标。">
+                  <span class="starter-kicker">建模起步</span>
+                  <strong>逐问拆解与基线规划</strong>
+                  <span>建立清晰任务矩阵与最小可跑通基线</span>
+                </button>
+                <button class="starter-card" data-prompt="汇总当前实验结果与证据表，检查论文 LaTeX 正文、图表与引用的一致性。">
+                  <span class="starter-kicker">成稿核验</span>
+                  <strong>核对实验证据与正文</strong>
+                  <span>对齐数值、图谱、引用与附录代码</span>
+                </button>
+              </div>
+            </div>
+            <div id="chatStream" class="chat-stream hidden"></div>
+          </section>
+
+          <!-- Tab 2: 阶段要求 -->
+          <section id="tab-guide" class="tab-panel">
+            <article class="doc-card">
+              <div class="doc-card-head">
+                <span class="doc-kicker">WORKFLOW.md · 阶段规范与验收标准</span>
+                <h2 id="guideTitle"></h2>
+              </div>
+              <div id="guideBody" class="markdown-body"></div>
+            </article>
+          </section>
+
+          <!-- Tab 3: 本地输出 -->
+          <section id="tab-local" class="tab-panel">
+            <div class="terminal-card">
+              <div class="terminal-head">
+                <div class="terminal-dots">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="terminal-title">本地检查与脚本运行输出</span>
+                <div class="terminal-actions">
+                  <button id="btnCopyLocal" class="btn-ghost-xs">复制输出</button>
+                  <button id="btnClearLocal" class="btn-ghost-xs">清空</button>
+                </div>
+              </div>
+              <pre id="localOutput" class="terminal-body">暂无本地工具或脚本运行输出。请在左侧「本地工具箱」中运行环境诊断、结果汇总或编译检查。</pre>
+            </div>
+          </section>
+        </div>
+
+        <!-- 底部一体化悬浮输入盒 -->
+        <div class="composer-wrap">
+          <div class="composer" id="composerBox">
+            <div id="attachmentBar" class="attachment-bar hidden"></div>
+            <textarea id="taskInput" rows="3" placeholder="输入本阶段研究指令…（Ctrl + Enter 快速发送）"></textarea>
+            <div class="composer-bar">
+              <div class="composer-left">
+                <button id="btnPickFiles" class="btn btn-ghost-sm" title="附加案例内的 PDF / XLSX / 文本资料">
+                  <svg class="ic ic-sm" viewBox="0 0 20 20" fill="none"><path d="M13.5 6.5 8 12a2 2 0 1 0 2.8 2.8l6.1-6.1a3.5 3.5 0 0 0-5-5L5.5 10.1a5 5 0 0 0 7.1 7.1l5.2-5.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <span>选择资料</span>
+                </button>
+                <button id="btnClearHistory" class="btn btn-ghost-sm" title="清空当前案例对话历史与附件">
+                  <svg class="ic ic-sm" viewBox="0 0 20 20" fill="none"><path d="M4.5 6h11M8 6V4.5h4V6m-6 0 .7 9.5A1.5 1.5 0 0 0 8.2 17h3.6a1.5 1.5 0 0 0 1.5-1.5L14 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>清空对话</span>
+                </button>
+                <label class="switch-inline" title="开启后连续任务可自动写入文件、切换阶段和运行脚本（仅本次生效）">
+                  <input type="checkbox" id="autoToggle">
+                  <span class="switch-track"></span>
+                  <span class="switch-text">本次自动写入与执行</span>
+                </label>
+              </div>
+              <div class="composer-right">
+                <div id="idleActions" class="action-group">
+                  <button id="btnSendOnce" class="btn btn-soft">单轮发送</button>
+                  <button id="btnStartAgent" class="btn btn-primary">
+                    <svg class="ic ic-sm" viewBox="0 0 20 20" fill="none"><path d="M6.5 4.5 15.5 10l-9 5.5v-11Z" fill="currentColor"/></svg>
+                    <span>连续任务</span>
+                  </button>
+                </div>
+                <div id="runningActions" class="action-group hidden">
+                  <button id="btnSteer" class="btn btn-soft">追加指令</button>
+                  <button id="btnStop" class="btn btn-danger">停止任务</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 右侧滑出：模型连接设置抽屉 -->
+  <div id="settingsBackdrop" class="backdrop hidden"></div>
+  <aside id="settingsDrawer" class="drawer hidden" aria-label="模型连接设置">
+    <div class="drawer-head">
+      <div>
+        <h3>模型连接设置</h3>
+        <p>支持任意 OpenAI Chat Completions 兼容接口，密钥仅保留在本地内存</p>
+      </div>
+      <button id="btnCloseSettings" class="btn btn-icon" aria-label="关闭">
+        <svg class="ic" viewBox="0 0 20 20" fill="none"><path d="m5.5 5.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="field">
+        <label for="cfgBaseUrl">接口根地址 (Base URL)</label>
+        <input id="cfgBaseUrl" type="url" placeholder="https://api.openai.com/v1 或 http://127.0.0.1:11434/v1">
+        <span class="field-hint">生产接口要求 HTTPS，本机服务支持 HTTP</span>
+      </div>
+      <div class="field">
+        <label for="cfgModel">模型 ID</label>
+        <input id="cfgModel" type="text" placeholder="例如 gpt-4o / deepseek-reasoner / gemini-2.5-pro">
+      </div>
+      <div class="field">
+        <label for="cfgApiKey">API 密钥</label>
+        <div class="input-with-btn">
+          <input id="cfgApiKey" type="password" placeholder="留空时自动尝试读取 MW_API_KEY 环境变量">
+          <button id="btnToggleKey" class="btn-ghost-xs" type="button">显示</button>
+        </div>
+        <span id="envKeyHint" class="field-hint hidden">已检测到环境变量 MW_API_KEY</span>
+      </div>
+    </div>
+    <div class="drawer-foot">
+      <button id="btnTestConn" class="btn btn-soft">测试连接</button>
+      <button id="btnSaveSettings" class="btn btn-primary">完成</button>
+    </div>
+  </aside>
+
+  <!-- 模态框：导入新赛题 -->
+  <div id="importBackdrop" class="backdrop hidden"></div>
+  <div id="importModal" class="modal modal-sm hidden" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3>导入新赛题</h3>
+      <button id="btnCloseImport" class="btn btn-icon" aria-label="关闭">
+        <svg class="ic" viewBox="0 0 20 20" fill="none"><path d="m5.5 5.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="import-pickers">
+        <button id="btnPickImportFolder" class="picker-card" type="button">
+          <svg class="ic-lg" viewBox="0 0 24 24" fill="none"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <strong>选择赛题文件夹</strong>
+          <span>完整保留原始目录与附件</span>
+        </button>
+        <button id="btnPickImportZip" class="picker-card" type="button">
+          <svg class="ic-lg" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 4v16M10 8h4M10 12h4M10 16h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <strong>选择 ZIP 压缩包</strong>
+          <span>安全校验并自动解压建档</span>
+        </button>
+      </div>
+      <div class="field">
+        <label for="importSource">源路径</label>
+        <input id="importSource" type="text" placeholder="点击上方选择，或直接粘贴本机路径">
+      </div>
+      <div class="field">
+        <label for="importName">新案例名称</label>
+        <input id="importName" type="text" placeholder="例如 2026-mcm-c（仅含字母、数字、下划线或短横线）">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="btnCancelImport" class="btn btn-soft">取消</button>
+      <button id="btnConfirmImport" class="btn btn-primary">导入并激活</button>
+    </div>
+  </div>
+
+  <!-- 模态框：公开检索 -->
+  <div id="lookupBackdrop" class="backdrop hidden"></div>
+  <div id="lookupModal" class="modal modal-sm hidden" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3>公开文献与 GitHub 检索</h3>
+      <button id="btnCloseLookup" class="btn btn-icon" aria-label="关闭">
+        <svg class="ic" viewBox="0 0 20 20" fill="none"><path d="m5.5 5.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="lookupQuery">检索关键词</label>
+        <input id="lookupQuery" type="text" placeholder="将在默认浏览器同时打开 Google Scholar 与 GitHub">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="btnCancelLookup" class="btn btn-soft">取消</button>
+      <button id="btnConfirmLookup" class="btn btn-primary">打开检索</button>
+    </div>
+  </div>
+
+  <!-- 模态框：通用审批 / Diff 预览 -->
+  <div id="approvalBackdrop" class="backdrop hidden"></div>
+  <div id="approvalModal" class="modal modal-lg hidden" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div>
+        <h3 id="approvalTitle">确认操作</h3>
+        <p id="approvalSubtitle" class="modal-sub"></p>
+      </div>
+    </div>
+    <div class="modal-body modal-scroll">
+      <div id="approvalDiffView" class="diff-view hidden"></div>
+      <pre id="approvalTextView" class="preview-pre hidden"></pre>
+    </div>
+    <div class="modal-foot">
+      <button id="btnApprovalCancel" class="btn btn-soft">取消</button>
+      <button id="btnApprovalConfirm" class="btn btn-primary">确认</button>
+    </div>
+  </div>
+
+  <!-- 悬浮通知栏 -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

@@ -25,6 +25,9 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         for file in (root / 'tools').glob('*.py'):
             if not file.name.startswith(('test_', 'build_windows')):
                 z.write(file, file.relative_to(root))
+        for file in (root / 'tools' / 'ui').rglob('*'):
+            if file.is_file() and not file.is_symlink():
+                z.write(file, file.relative_to(root))
         for file in (root / 'templates').rglob('*'):
             if file.is_file() and not file.is_symlink():
                 z.write(file, file.relative_to(root))

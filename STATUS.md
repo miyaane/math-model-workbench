@@ -1,3 +1,3 @@
 # 工作台状态
 
-v0.3.0 · 连续任务和案例对话恢复已集成。135 项测试和单文件自检通过。模拟模型配合实际 Python 脚本完成报错、修复与复跑，见 tools/test_agent_loop.py。Crossref 实测返回 5 条，GitHub 匿名检索遭限流。下一步使用真实模型和独立电脑验证任务完成率。
+v0.3.1 · 新版桌面界面已集成。138 项测试与 EXE 自检通过，覆盖本地首页、阶段切换和案例操作。见 tools/test_desktop_server.py、tools/portable_test.py。真实模型与跨电脑运行仍待验证。

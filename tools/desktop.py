@@ -420,6 +420,18 @@ class Desktop:
 
 
 if __name__ == '__main__':
+    import sys
+    use_tk = '--tk' in sys.argv
+    if not use_tk:
+        try:
+            import desktop_server
+            desktop_server.ROOT = ROOT
+            if desktop_server.launch_web_desktop(ROOT):
+                raise SystemExit(0)
+        except SystemExit:
+            raise
+        except Exception:
+            pass
     root = tk.Tk()
     Desktop(root)
     root.mainloop()
